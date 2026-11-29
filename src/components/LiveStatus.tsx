@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Sparkles, Play } from "lucide-react";
 import { formatSequenceName } from "@/lib/utils";
+import { fppGet } from "@/lib/fpp";
 
 interface FPPStatus {
   status_name: string;
@@ -75,8 +76,7 @@ const LiveStatus = () => {
   useEffect(() => {
     const fetchFPPStatus = async () => {
       try {
-        const response = await fetch('https://fpp.rodbettan.org/api/fppd/status');
-        const data = await response.json();
+        const data = await fppGet<any>('fppd/status');
         setFppStatus(data);
         setLastUpdateTime(Date.now());
         setBaseSecondsPlayed(Number(data.seconds_played ?? data.seconds_elapsed) || 0);
@@ -84,8 +84,7 @@ const LiveStatus = () => {
         // Fetch playlist details if currently playing
         if (data.status_name === 'playing' && data.current_playlist?.playlist) {
           try {
-            const playlistResponse = await fetch(`https://fpp.rodbettan.org/api/playlist/${data.current_playlist.playlist}`);
-            const playlistData = await playlistResponse.json();
+            const playlistData = await fppGet<PlaylistDetails>(`playlist/${data.current_playlist.playlist}`);
             setPlaylistDetails(playlistData);
           } catch (error) {
             console.error('Failed to fetch playlist details:', error);

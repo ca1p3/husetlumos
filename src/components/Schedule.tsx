@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock } from "lucide-react";
+import { fppGet } from "@/lib/fpp";
 
 interface PlaylistItem {
   playlist: string;
@@ -15,12 +16,16 @@ interface PlaylistItem {
 const Schedule = () => {
   const [schedule, setSchedule] = useState<PlaylistItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [livePlaylist, setLivePlaylist] = useState<string>("");
 
   useEffect(() => {
     const fetchSchedule = async () => {
       try {
-        const response = await fetch('https://fpp.rodbettan.org/api/schedule');
-        const data = await response.json();
+        const data = await fppGet<PlaylistItem[]>('schedule');
+        try {
+          const st = await fppGet<any>('fppd/status');
+          setLivePlaylist(st?.status_name === 'playing' ? (st.current_playlist?.playlist ?? '') : '');
+        } catch { setLivePlaylist(''); }
         
         if (Array.isArray(data)) {
           setSchedule(data);
@@ -33,7 +38,7 @@ const Schedule = () => {
     };
 
     fetchSchedule();
-    const interval = setInterval(fetchSchedule, 60000); // Update every minute
+    const interval = setInterval(fetchSchedule, 15000);
     
     return () => clearInterval(interval);
   }, []);
@@ -76,12 +81,9 @@ const Schedule = () => {
   };
   const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
-  const isCurrentShow = (item: PlaylistItem): boolean => {
-    const s = toMinutes(item.startTime); const e = toMinutes(item.endTime);
-    if (s === null || e === null) return false;
-    const n = nowMinutes();
-    return n >= s && n < e;
-  };
+  // "Live" comes from what the player is actually playing, not from the schedule times.
+  const isCurrentShow = (item: PlaylistItem): boolean =>
+    !!livePlaylist && item.playlist.trim() === livePlaylist.trim();
   const isUpcoming = (item: PlaylistItem): boolean => {
     const s = toMinutes(item.startTime);
     return s !== null && s > nowMinutes();
