@@ -8,6 +8,8 @@ interface PlaylistItem {
   startTime: string;
   endTime: string;
   enabled: number;
+  endDate?: string;
+  day?: number;
 }
 
 const Schedule = () => {
@@ -36,57 +38,65 @@ const Schedule = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const formatDateTime = (dateStr: string, timeStr: string): string => {
-    if (!dateStr || !timeStr) return "";
-    const date = new Date(`${dateStr}T${timeStr}`);
-    return date.toLocaleString('sv-SE', { 
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const todayStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  })();
+
+  // FPP day codes: 0-6 = Sun-Sat, 7 = every day, 8 = weekdays, 9 = weekends,
+  // 10 = Mon/Wed/Fri, 11 = Tue/Thu, 12 = Sun-Thu, 13 = Fri/Sat
+  const matchesDay = (code: number, weekday: number): boolean => {
+    if (code >= 0 && code <= 6) return code === weekday;
+    switch (code) {
+      case 7: return true;
+      case 8: return weekday >= 1 && weekday <= 5;
+      case 9: return weekday === 0 || weekday === 6;
+      case 10: return [1, 3, 5].includes(weekday);
+      case 11: return [2, 4].includes(weekday);
+      case 12: return weekday <= 4;
+      case 13: return weekday === 5 || weekday === 6;
+      default: return true;
+    }
   };
 
-  const isCurrentShow = (dateStr: string, startTime: string, endTime: string): boolean => {
-    const now = new Date();
-    const start = new Date(`${dateStr}T${startTime}`);
-    const end = new Date(`${dateStr}T${endTime}`);
-    return now >= start && now <= end;
+  const isClock = (t: string) => /^\d{1,2}:\d{2}/.test(t);
+  const timeLabel = (t: string) => {
+    if (isClock(t)) return t.slice(0, 5);
+    if (/sunset/i.test(t)) return "Solnedgång";
+    if (/sunrise/i.test(t)) return "Soluppgång";
+    if (/dusk/i.test(t)) return "Skymning";
+    if (/dawn/i.test(t)) return "Gryning";
+    return t;
   };
+  const toMinutes = (t: string) => {
+    if (!isClock(t)) return null;
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
-  const isUpcoming = (dateStr: string, startTime: string): boolean => {
-    const now = new Date();
-    const start = new Date(`${dateStr}T${startTime}`);
-    return start > now;
+  const isCurrentShow = (item: PlaylistItem): boolean => {
+    const s = toMinutes(item.startTime); const e = toMinutes(item.endTime);
+    if (s === null || e === null) return false;
+    const n = nowMinutes();
+    return n >= s && n < e;
+  };
+  const isUpcoming = (item: PlaylistItem): boolean => {
+    const s = toMinutes(item.startTime);
+    return s !== null && s > nowMinutes();
   };
 
   const getFilteredSchedule = (): PlaylistItem[] => {
-    const enabledItems = schedule.filter(item => item.enabled === 1);
-    if (enabledItems.length === 0) return [];
-
-    const now = new Date();
-    const today = now.toISOString().split('T')[0];
-
-    // Check if there are any shows today
-    const todayShows = enabledItems.filter(item => item.startDate === today);
-    if (todayShows.length > 0) {
-      return todayShows;
-    }
-
-    // If no shows today, find the next upcoming day with shows
-    const upcomingShows = enabledItems.filter(item => {
-      const showDate = new Date(item.startDate);
-      return showDate > now;
-    });
-
-    if (upcomingShows.length === 0) return [];
-
-    // Sort by date and get the earliest date
-    upcomingShows.sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
-    const nextDate = upcomingShows[0].startDate;
-
-    // Return all shows from that date
-    return upcomingShows.filter(item => item.startDate === nextDate);
+    const enabled = schedule.filter(i => i.enabled === 1);
+    const today = new Date();
+    const weekday = today.getDay();
+    const items = enabled.filter(i =>
+      (!i.startDate || i.startDate <= todayStr) &&
+      (!i.endDate || i.endDate >= todayStr) &&
+      matchesDay(i.day ?? 7, weekday)
+    );
+    return items.sort((a, b) => (toMinutes(a.startTime) ?? 9999) - (toMinutes(b.startTime) ?? 9999));
   };
 
   if (loading) {
@@ -130,9 +140,12 @@ const Schedule = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {getFilteredSchedule().length === 0 && (
+          <p className="text-muted-foreground text-sm">Inga spellistor schemalagda idag.</p>
+        )}
         {getFilteredSchedule().map((item, index) => {
-          const isCurrent = isCurrentShow(item.startDate, item.startTime, item.endTime);
-          const upcoming = isUpcoming(item.startDate, item.startTime);
+          const isCurrent = isCurrentShow(item);
+          const upcoming = isUpcoming(item);
           
           return (
             <div
@@ -150,7 +163,7 @@ const Schedule = () => {
                   <div className="font-medium text-sm">{item.playlist}</div>
                   <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                     <Clock className="w-3 h-3" />
-                    {formatDateTime(item.startDate, item.startTime)}
+                    Idag {timeLabel(item.startTime)}
                   </div>
                 </div>
                 {isCurrent && (
