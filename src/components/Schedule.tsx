@@ -89,16 +89,31 @@ const Schedule = () => {
     return s !== null && s > nowMinutes();
   };
 
-  const getFilteredSchedule = (): PlaylistItem[] => {
-    const enabled = schedule.filter(i => i.enabled === 1);
-    const today = new Date();
-    const weekday = today.getDay();
-    const items = enabled.filter(i =>
-      (!i.startDate || i.startDate <= todayStr) &&
-      (!i.endDate || i.endDate >= todayStr) &&
-      matchesDay(i.day ?? 7, weekday)
-    );
-    return items.sort((a, b) => (toMinutes(a.startTime) ?? 9999) - (toMinutes(b.startTime) ?? 9999));
+  const dateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const itemsForDate = (d: Date): PlaylistItem[] => {
+    const ds = dateStr(d);
+    return schedule
+      .filter(i => i.enabled === 1 &&
+        (!i.startDate || i.startDate <= ds) &&
+        (!i.endDate || i.endDate >= ds) &&
+        matchesDay(i.day ?? 7, d.getDay()))
+      .sort((a, b) => (toMinutes(a.startTime) ?? 9999) - (toMinutes(b.startTime) ?? 9999));
+  };
+  // Today plus the next few days that have scheduled playlists.
+  const getDays = (): { date: Date; items: PlaylistItem[] }[] => {
+    const days: { date: Date; items: PlaylistItem[] }[] = [];
+    for (let i = 0; i < 60 && days.length < 3; i++) {
+      const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
+      const items = itemsForDate(d);
+      if (items.length) days.push({ date: d, items });
+    }
+    return days;
+  };
+  const dayLabel = (d: Date) => {
+    if (dateStr(d) === todayStr) return "Idag";
+    const t = new Date(); t.setDate(t.getDate() + 1);
+    if (dateStr(d) === dateStr(t)) return "Imorgon";
+    return d.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
   };
 
   if (loading) {
@@ -142,42 +157,34 @@ const Schedule = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {getFilteredSchedule().length === 0 && (
-          <p className="text-muted-foreground text-sm">Inga spellistor schemalagda idag.</p>
+        {getDays().length === 0 && (
+          <p className="text-muted-foreground text-sm">Inga kommande spellistor schemalagda.</p>
         )}
-        {getFilteredSchedule().map((item, index) => {
-          const isCurrent = isCurrentShow(item);
-          const upcoming = isUpcoming(item);
-          
+        {getDays().flatMap(({ date, items }) => items.map((item, index) => {
+          const isToday = dateStr(date) === todayStr;
+          const isCurrent = isToday && isCurrentShow(item);
+          const upcoming = !isToday || isUpcoming(item);
           return (
             <div
-              key={index}
+              key={`${dateStr(date)}-${index}`}
               className={`p-3 rounded-lg border ${
-                isCurrent
-                  ? 'bg-primary/10 border-primary'
-                  : upcoming
-                    ? 'bg-accent/10 border-accent'
-                    : 'bg-background/50 border-border'
+                isCurrent ? 'bg-primary/10 border-primary' : upcoming ? 'bg-accent/10 border-accent' : 'bg-background/50 border-border'
               }`}
             >
               <div className="flex items-start justify-between">
                 <div>
                   <div className="font-medium text-sm">{item.playlist}</div>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1 capitalize">
                     <Clock className="w-3 h-3" />
-                    Idag {timeLabel(item.startTime)}
+                    {dayLabel(date)} {timeLabel(item.startTime)}
                   </div>
                 </div>
-                {isCurrent && (
-                  <span className="text-xs font-semibold text-primary">PÅGÅR</span>
-                )}
-                {upcoming && !isCurrent && (
-                  <span className="text-xs font-semibold text-accent">KOMMANDE</span>
-                )}
+                {isCurrent && <span className="text-xs font-semibold text-primary">PÅGÅR</span>}
+                {upcoming && !isCurrent && <span className="text-xs font-semibold text-accent">KOMMANDE</span>}
               </div>
             </div>
           );
-        })}
+        }))}
       </CardContent>
     </Card>
   );
