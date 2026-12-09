@@ -89,11 +89,15 @@ const Schedule = () => {
     return s !== null && s > nowMinutes();
   };
 
+  // Spellistor som spelas varje dag (t.ex. Tomteverkstaden) syns inte i schemat –
+  // de visas i live-baren när de faktiskt spelas.
+  const isDaily = (item: PlaylistItem): boolean => (item.day ?? 7) === 7;
+
   const dateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const itemsForDate = (d: Date): PlaylistItem[] => {
     const ds = dateStr(d);
     return schedule
-      .filter(i => i.enabled === 1 &&
+      .filter(i => i.enabled === 1 && !isDaily(i) &&
         (!i.startDate || i.startDate <= ds) &&
         (!i.endDate || i.endDate >= ds) &&
         matchesDay(i.day ?? 7, d.getDay()))
