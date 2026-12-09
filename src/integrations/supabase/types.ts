@@ -21,6 +21,7 @@ export type Database = {
           donor_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
