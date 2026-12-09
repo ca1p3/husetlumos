@@ -2,16 +2,9 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock } from "lucide-react";
 import { fppGet } from "@/lib/fpp";
+import { withSantaVisitOverride, type SchedulePlaylistItem } from "@/lib/specialEvents";
 
-interface PlaylistItem {
-  playlist: string;
-  startDate: string;
-  startTime: string;
-  endTime: string;
-  enabled: number;
-  endDate?: string;
-  day?: number;
-}
+type PlaylistItem = SchedulePlaylistItem;
 
 const Schedule = () => {
   const [schedule, setSchedule] = useState<PlaylistItem[]>([]);
@@ -96,12 +89,14 @@ const Schedule = () => {
   const dateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const itemsForDate = (d: Date): PlaylistItem[] => {
     const ds = dateStr(d);
-    return schedule
+    const regularItems = schedule
       .filter(i => i.enabled === 1 && !isDaily(i) &&
         (!i.startDate || i.startDate <= ds) &&
         (!i.endDate || i.endDate >= ds) &&
         matchesDay(i.day ?? 7, d.getDay()))
       .sort((a, b) => (toMinutes(a.startTime) ?? 9999) - (toMinutes(b.startTime) ?? 9999));
+
+    return withSantaVisitOverride(ds, regularItems);
   };
   // Today plus the next few days that have scheduled playlists.
   const getDays = (): { date: Date; items: PlaylistItem[] }[] => {

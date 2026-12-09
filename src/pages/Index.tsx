@@ -5,6 +5,7 @@ import { Ghost, TreePine, Zap, Heart, MapPin, Facebook } from "lucide-react";
 import heroImage from "@/assets/huset-lumos-hero.jpg";
 import LiveStatus from "@/components/LiveStatus";
 import Schedule from "@/components/Schedule";
+import SpecialEventNotice from "@/components/SpecialEventNotice";
 
 const FloatingLight = ({ delay = 0 }: { delay?: number }) => (
   <div 
@@ -67,6 +68,9 @@ const Index = () => {
         <div className="mb-8 max-w-2xl w-full">
           <LiveStatus />
         </div>
+
+        {/* Santa Visit */}
+        <SpecialEventNotice className="mb-8 max-w-2xl w-full" />
 
         {/* Schedule */}
         <div className="mb-8 max-w-2xl w-full">

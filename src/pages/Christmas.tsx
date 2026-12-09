@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, TreePine, Star, Gift, Snowflake as SnowflakeIcon, Heart, MapPin } from "lucide-react";
 import christmasHero from "@/assets/christmas-hero.jpg";
+import SpecialEventNotice from "@/components/SpecialEventNotice";
 
 const TwinklingLight = ({ delay = 0 }: { delay?: number }) => (
   <div 
@@ -154,6 +155,9 @@ const Christmas = () => {
             </div>
           </Card>
         </div>
+
+        {/* Santa Visit */}
+        <SpecialEventNotice className="mt-16 max-w-2xl mx-auto" />
 
         {/* Show Schedule */}
         <div className="mt-16 text-center">
