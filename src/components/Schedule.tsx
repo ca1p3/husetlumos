@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock } from "lucide-react";
 import { fppGet } from "@/lib/fpp";
 import { withSantaVisitOverride, type SchedulePlaylistItem } from "@/lib/specialEvents";
+import { weekDaysUntilSunday } from "@/lib/weekSchedule";
 
 type PlaylistItem = SchedulePlaylistItem;
 
@@ -98,16 +99,11 @@ const Schedule = () => {
 
     return withSantaVisitOverride(ds, regularItems);
   };
-  // Today plus the next few days that have scheduled playlists.
-  const getDays = (): { date: Date; items: PlaylistItem[] }[] => {
-    const days: { date: Date; items: PlaylistItem[] }[] = [];
-    for (let i = 0; i < 60 && days.length < 3; i++) {
-      const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
-      const items = itemsForDate(d);
-      if (items.length) days.push({ date: d, items });
-    }
-    return days;
-  };
+  // Schemat visar bara innevarande vecka: idag fram till och med söndagen.
+  const getDays = (): { date: Date; items: PlaylistItem[] }[] =>
+    weekDaysUntilSunday()
+      .map(date => ({ date, items: itemsForDate(date) }))
+      .filter(day => day.items.length > 0);
   const dayLabel = (d: Date) => {
     if (dateStr(d) === todayStr) return "Idag";
     const t = new Date(); t.setDate(t.getDate() + 1);
@@ -157,7 +153,7 @@ const Schedule = () => {
       </CardHeader>
       <CardContent className="space-y-2">
         {getDays().length === 0 && (
-          <p className="text-muted-foreground text-sm">Inga kommande spellistor schemalagda.</p>
+          <p className="text-muted-foreground text-sm">Inga spellistor schemalagda denna vecka.</p>
         )}
         {getDays().flatMap(({ date, items }) => items.map((item, index) => {
           const isToday = dateStr(date) === todayStr;
